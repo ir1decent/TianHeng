@@ -171,3 +171,133 @@ export type MemoryResult = z.infer<typeof memoryResultSchema>;
 export type MemorySearchResponse = z.infer<typeof memorySearchResponseSchema>;
 export type MemoryPagesResponse = z.infer<typeof memoryPagesResponseSchema>;
 export type MemoryPageResponse = z.infer<typeof memoryPageResponseSchema>;
+
+// Protocol Knowledge
+
+export const evidenceRefSchema = z.object({
+  document_id: z.string(),
+  document_name: z.string().default(''),
+  page: z.number().nullable().optional(),
+  section_no: z.string().default(''),
+  clause_no: z.string().default(''),
+  table_no: z.string().default(''),
+  row_no: z.number().nullable().optional(),
+  chunk_id: z.string().default(''),
+  quote: z.string().default(''),
+});
+
+export const importFailureSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  page: z.number().nullable().optional(),
+  locator: z.string().default(''),
+});
+
+export const importQualitySummarySchema = z.object({
+  page_count: z.number().int().default(0),
+  section_count: z.number().int().default(0),
+  table_count: z.number().int().default(0),
+  key_item_count: z.number().int().default(0),
+  chunk_count: z.number().int().default(0),
+  failed: z.array(importFailureSchema).default([]),
+  duplicate_of: z.string().nullable().optional(),
+  parser: z.string().default(''),
+});
+
+export const protocolProjectSchema = z.object({
+  project_id: z.string(),
+  name: z.string(),
+  protocol_type: z.string().default(''),
+  current_version: z.string().default(''),
+  description: z.string().default(''),
+  created_at: z.string().default(''),
+  updated_at: z.string().default(''),
+});
+
+export const protocolProjectsResponseSchema = z.object({
+  items: z.array(protocolProjectSchema).default([]),
+});
+
+export const protocolDocumentSchema = z.object({
+  document_id: z.string(),
+  project_id: z.string(),
+  filename: z.string(),
+  file_type: z.string().default(''),
+  file_hash: z.string(),
+  storage_path: z.string().default(''),
+  source: z.string().default(''),
+  version: z.string().default(''),
+  import_status: z.string().default('pending'),
+  quality_summary: importQualitySummarySchema.default({}),
+  duplicate_of: z.string().nullable().optional(),
+  created_at: z.string().default(''),
+  updated_at: z.string().default(''),
+});
+
+export const protocolDocumentsResponseSchema = z.object({
+  items: z.array(protocolDocumentSchema).default([]),
+});
+
+export const sourcePointerSchema = z.object({
+  document_id: z.string(),
+  document_name: z.string().default(''),
+  page: z.number().nullable().optional(),
+  chapter_no: z.string().default(''),
+  clause_no: z.string().default(''),
+  table_no: z.string().default(''),
+  row_no: z.number().nullable().optional(),
+});
+
+export const protocolChunkSchema = z.object({
+  chunk_id: z.string(),
+  project_id: z.string(),
+  document_id: z.string(),
+  content: z.string(),
+  tags: z.array(z.string()).default([]),
+  entity_labels: z.array(z.string()).default([]),
+  source_pointer: sourcePointerSchema,
+  quality: z.record(z.any()).default({}),
+  score: z.number().default(0),
+  related_chunks: z.array(z.string()).default([]),
+});
+
+export const protocolSearchResponseSchema = z.object({
+  results: z.array(protocolChunkSchema).default([]),
+  total: z.number().int().default(0),
+  degraded: z.boolean().default(false),
+  degraded_reason: z.string().default(''),
+});
+
+export const extractionRunSchema = z.object({
+  run_id: z.string(),
+  project_id: z.string(),
+  kind: z.string(),
+  status: z.string(),
+  input_chunk_ids: z.array(z.string()).default([]),
+  output: z.record(z.any()).default({}),
+  confidence: z.number().default(0),
+  conflicts: z.array(z.any()).default([]),
+  error: z.string().default(''),
+  created_at: z.string().default(''),
+});
+
+export const taskPackageSchema = z.object({
+  package_id: z.string(),
+  project_id: z.string(),
+  intent: z.string(),
+  normalized_input: z.string(),
+  entities: z.array(z.any()).default([]),
+  context_refs: z.array(evidenceRefSchema).default([]),
+  constraints: z.record(z.any()).default({}),
+  tools: z.array(z.any()).default([]),
+  execution_policy: z.record(z.any()).default({}),
+  risk_flags: z.array(z.string()).default([]),
+  created_at: z.string().default(''),
+});
+
+export type ProtocolProject = z.infer<typeof protocolProjectSchema>;
+export type ProtocolDocument = z.infer<typeof protocolDocumentSchema>;
+export type ProtocolChunk = z.infer<typeof protocolChunkSchema>;
+export type ProtocolSearchResponse = z.infer<typeof protocolSearchResponseSchema>;
+export type ExtractionRun = z.infer<typeof extractionRunSchema>;
+export type TaskPackage = z.infer<typeof taskPackageSchema>;

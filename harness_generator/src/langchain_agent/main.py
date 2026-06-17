@@ -48,6 +48,7 @@ from workflow_context_store import (
     write_context_docs,
 )
 from memory_adapter import MemoryAdapter
+from protocol_knowledge import init_protocol_store, router as protocol_router
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
@@ -55,6 +56,7 @@ async def _lifespan(app: FastAPI):
     _cfg_set(cfg)
     apply_config_to_env(cfg)
     _init_job_store()
+    init_protocol_store(app)
 
     # Initialize MemoryAdapter singleton for API access
     memory_adapter = MemoryAdapter()
@@ -79,6 +81,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(protocol_router)
 
 
 @app.middleware("http")

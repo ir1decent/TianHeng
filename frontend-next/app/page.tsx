@@ -1,16 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import PsychologyIcon from '@mui/icons-material/Psychology';
-import { MemoryDrawer } from '@/components/MemoryDrawer';
 import { ConfigPanel } from '@/components/ConfigPanel';
 import { LogPanel } from '@/components/LogPanel';
+import { MemoryDrawer } from '@/components/MemoryDrawer';
+import { ProtocolKnowledgePanel } from '@/components/ProtocolKnowledgePanel';
 import { SessionPanel } from '@/components/SessionPanel';
 import { SystemOverviewCard } from '@/components/SystemOverviewCard';
 import { TaskProgressPanel } from '@/components/TaskProgressPanel';
 import { useDeleteTaskMutation, useStopTaskMutation, useSystemQuery, useTaskDetailQuery, useTasksQuery } from '@/lib/api/hooks';
 import { useUiStore } from '@/store/useUiStore';
+
+type HomeTab = 'tasks' | 'protocol';
 
 export default function HomePage() {
   const activeTaskId = useUiStore((s) => s.activeTaskId);
@@ -23,6 +26,9 @@ export default function HomePage() {
   const detail = useTaskDetailQuery(activeTaskId || null);
   const stopTask = useStopTaskMutation();
   const deleteTask = useDeleteTaskMutation();
+
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [tab, setTab] = useState<HomeTab>('tasks');
 
   useEffect(() => {
     if (!hydrated) hydrate();
@@ -37,8 +43,6 @@ export default function HomePage() {
     }
     setActiveTaskId(tasks.data[0].job_id);
   }, [tasks.data, activeTaskId, setActiveTaskId]);
-
-  const [memoryOpen, setMemoryOpen] = useState(false);
 
   const activeSummary = useMemo(
     () => tasks.data?.find((t) => t.job_id === activeTaskId),
@@ -55,7 +59,7 @@ export default function HomePage() {
 
   const handleDeleteTask = async () => {
     if (!activeTaskId) return;
-    if (!window.confirm(`确定删除任务 ${activeTaskId.slice(0, 8)}... 吗？此操作不可恢复。`)) return;
+    if (!window.confirm(`Delete task ${activeTaskId.slice(0, 8)}...? This cannot be undone.`)) return;
     await deleteTask.mutateAsync(activeTaskId);
     setActiveTaskId('');
   };
@@ -63,11 +67,11 @@ export default function HomePage() {
   return (
     <Box sx={{ maxWidth: 1600, mx: 'auto', px: 2.5, py: 2.5 }}>
       <Stack spacing={2}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between" spacing={1.5}>
           <Box>
-            <Typography variant="h4" fontWeight={700}>TianHeng 控制台</Typography>
+            <Typography variant="h4" fontWeight={700}>TianHeng Console</Typography>
             <Typography variant="body2" color="text.secondary">
-              重点视图：任务进度、子任务状态、日志与错误摘要。
+              Task execution, protocol knowledge intake, retrieval, and structured extraction.
             </Typography>
           </Box>
           <Button
@@ -76,7 +80,7 @@ export default function HomePage() {
             onClick={() => setMemoryOpen(true)}
             size="small"
           >
-            记忆查看
+            Memory
           </Button>
         </Stack>
 
@@ -85,37 +89,47 @@ export default function HomePage() {
           error={system.isError ? (system.error as Error).message : undefined}
         />
 
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="stretch">
-          <Box sx={{ width: { xs: '100%', md: 360, lg: 420 }, flexShrink: 0 }}>
-            <Stack spacing={2}>
-              <ConfigPanel />
-              <SessionPanel tasks={tasks.data || []} />
-            </Stack>
-          </Box>
+        <Tabs value={tab} onChange={(_event, value) => setTab(value)} aria-label="TianHeng workspace tabs">
+          <Tab value="tasks" label="Tasks" />
+          <Tab value="protocol" label="Protocol Knowledge" />
+        </Tabs>
 
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Stack spacing={2}>
-              {tasks.isError ? <Alert severity="warning">任务列表加载失败</Alert> : null}
-              {activeSummary?.error ? <Alert severity="error">{activeSummary.error}</Alert> : null}
-              {stopTask.isError ? (
-                <Alert severity="error">停止任务失败：{(stopTask.error as Error).message}</Alert>
-              ) : null}
-              {deleteTask.isError ? (
-                <Alert severity="error">删除任务失败：{(deleteTask.error as Error).message}</Alert>
-              ) : null}
-              <TaskProgressPanel
-                detail={detail.data}
-                onStopTask={handleStopTask}
-                stopDisabled={!activeTaskId || !canStopTask}
-                stopLoading={stopTask.isPending}
-                onDeleteTask={handleDeleteTask}
-                deleteDisabled={!activeTaskId}
-                deleteLoading={deleteTask.isPending}
-              />
-              <LogPanel detail={detail.data} />
-            </Stack>
-          </Box>
-        </Stack>
+        {tab === 'tasks' ? (
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="stretch">
+            <Box sx={{ width: { xs: '100%', md: 360, lg: 420 }, flexShrink: 0 }}>
+              <Stack spacing={2}>
+                <ConfigPanel />
+                <SessionPanel tasks={tasks.data || []} />
+              </Stack>
+            </Box>
+
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Stack spacing={2}>
+                {tasks.isError ? <Alert severity="warning">Failed to load task list</Alert> : null}
+                {activeSummary?.error ? <Alert severity="error">{activeSummary.error}</Alert> : null}
+                {stopTask.isError ? (
+                  <Alert severity="error">Failed to stop task: {(stopTask.error as Error).message}</Alert>
+                ) : null}
+                {deleteTask.isError ? (
+                  <Alert severity="error">Failed to delete task: {(deleteTask.error as Error).message}</Alert>
+                ) : null}
+                <TaskProgressPanel
+                  detail={detail.data}
+                  onStopTask={handleStopTask}
+                  stopDisabled={!activeTaskId || !canStopTask}
+                  stopLoading={stopTask.isPending}
+                  onDeleteTask={handleDeleteTask}
+                  deleteDisabled={!activeTaskId}
+                  deleteLoading={deleteTask.isPending}
+                />
+                <LogPanel detail={detail.data} />
+              </Stack>
+            </Box>
+          </Stack>
+        ) : (
+          <ProtocolKnowledgePanel />
+        )}
+
         <MemoryDrawer open={memoryOpen} onClose={() => setMemoryOpen(false)} />
       </Stack>
     </Box>

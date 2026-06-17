@@ -15,7 +15,18 @@ import {
   getMemoryPage,
   updateMemoryPage,
   deleteMemoryPage,
+  listProtocolProjects,
+  createProtocolProject,
+  uploadProtocolDocument,
+  listProtocolDocuments,
+  parseProtocolDocument,
+  searchProtocolChunks,
+  extractProtocolGrammar,
+  extractProtocolFsm,
+  createProtocolTaskPackage,
   type SubmitTaskInput,
+  type CreateProtocolProjectInput,
+  type UploadProtocolDocumentInput,
 } from './client';
 import type { WebConfig } from './schemas';
 
@@ -143,5 +154,82 @@ export function useDeleteMemoryPageMutation() {
       void qc.invalidateQueries({ queryKey: ['memory', 'pages'] });
       void qc.invalidateQueries({ queryKey: ['memory', 'search'] });
     },
+  });
+}
+
+// Protocol Knowledge
+
+export function useProtocolProjectsQuery() {
+  return useQuery({
+    queryKey: ['protocol', 'projects'],
+    queryFn: listProtocolProjects,
+  });
+}
+
+export function useCreateProtocolProjectMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateProtocolProjectInput) => createProtocolProject(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['protocol', 'projects'] });
+    },
+  });
+}
+
+export function useUploadProtocolDocumentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UploadProtocolDocumentInput) => uploadProtocolDocument(input),
+    onSuccess: (_doc, input) => {
+      void qc.invalidateQueries({ queryKey: ['protocol', 'projects'] });
+      void qc.invalidateQueries({ queryKey: ['protocol', 'documents', input.projectId] });
+      void qc.invalidateQueries({ queryKey: ['protocol', 'search', input.projectId] });
+    },
+  });
+}
+
+export function useProtocolDocumentsQuery(projectId: string) {
+  return useQuery({
+    queryKey: ['protocol', 'documents', projectId],
+    queryFn: () => listProtocolDocuments(projectId),
+    enabled: Boolean(projectId),
+  });
+}
+
+export function useParseProtocolDocumentMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) => parseProtocolDocument(documentId),
+    onSuccess: (doc) => {
+      void qc.invalidateQueries({ queryKey: ['protocol', 'documents', doc.project_id] });
+      void qc.invalidateQueries({ queryKey: ['protocol', 'search', doc.project_id] });
+    },
+  });
+}
+
+export function useProtocolChunkSearch(projectId: string, q: string) {
+  return useQuery({
+    queryKey: ['protocol', 'search', projectId, q],
+    queryFn: () => searchProtocolChunks(projectId, q),
+    enabled: Boolean(projectId && q.trim()),
+  });
+}
+
+export function useExtractProtocolGrammarMutation() {
+  return useMutation({
+    mutationFn: (projectId: string) => extractProtocolGrammar(projectId),
+  });
+}
+
+export function useExtractProtocolFsmMutation() {
+  return useMutation({
+    mutationFn: (projectId: string) => extractProtocolFsm(projectId),
+  });
+}
+
+export function useCreateProtocolTaskPackageMutation() {
+  return useMutation({
+    mutationFn: ({ projectId, instruction }: { projectId: string; instruction: string }) =>
+      createProtocolTaskPackage(projectId, instruction),
   });
 }

@@ -8,6 +8,13 @@ import {
   memoryPageResponseSchema,
   memoryUpdateResponseSchema,
   memoryDeleteResponseSchema,
+  protocolProjectsResponseSchema,
+  protocolProjectSchema,
+  protocolDocumentSchema,
+  protocolDocumentsResponseSchema,
+  protocolSearchResponseSchema,
+  extractionRunSchema,
+  taskPackageSchema,
   type WebConfig,
   type SystemStatus,
   type TaskDetail,
@@ -15,6 +22,11 @@ import {
   type MemorySearchResponse,
   type MemoryPagesResponse,
   type MemoryPageResponse,
+  type ProtocolProject,
+  type ProtocolDocument,
+  type ProtocolSearchResponse,
+  type ExtractionRun,
+  type TaskPackage,
 } from './schemas';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || '/api').replace(/\/$/, '');
@@ -165,4 +177,87 @@ export async function deleteMemoryPage(slug: string): Promise<{ ok: boolean; slu
     method: 'DELETE',
   });
   return memoryDeleteResponseSchema.parse(data);
+}
+
+// Protocol Knowledge
+
+export interface CreateProtocolProjectInput {
+  name: string;
+  protocol_type?: string;
+  current_version?: string;
+  description?: string;
+}
+
+export interface UploadProtocolDocumentInput {
+  projectId: string;
+  filename: string;
+  contentBase64: string;
+  source?: string;
+  version?: string;
+}
+
+export async function listProtocolProjects(): Promise<ProtocolProject[]> {
+  const data = await request<unknown>('/protocol/projects');
+  return protocolProjectsResponseSchema.parse(data).items;
+}
+
+export async function createProtocolProject(input: CreateProtocolProjectInput): Promise<ProtocolProject> {
+  const data = await request<unknown>('/protocol/projects', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return protocolProjectSchema.parse(data);
+}
+
+export async function uploadProtocolDocument(input: UploadProtocolDocumentInput): Promise<ProtocolDocument> {
+  const data = await request<unknown>(`/protocol/projects/${encodeURIComponent(input.projectId)}/documents`, {
+    method: 'POST',
+    body: JSON.stringify({
+      filename: input.filename,
+      content_base64: input.contentBase64,
+      source: input.source || '',
+      version: input.version || '',
+    }),
+  });
+  return protocolDocumentSchema.parse(data);
+}
+
+export async function listProtocolDocuments(projectId: string): Promise<ProtocolDocument[]> {
+  const data = await request<unknown>(`/protocol/projects/${encodeURIComponent(projectId)}/documents`);
+  return protocolDocumentsResponseSchema.parse(data).items;
+}
+
+export async function parseProtocolDocument(documentId: string): Promise<ProtocolDocument> {
+  const data = await request<unknown>(`/protocol/documents/${encodeURIComponent(documentId)}/parse`, {
+    method: 'POST',
+  });
+  return protocolDocumentSchema.parse(data);
+}
+
+export async function searchProtocolChunks(projectId: string, q: string, topK = 8): Promise<ProtocolSearchResponse> {
+  const params = new URLSearchParams({ q, top_k: String(topK) });
+  const data = await request<unknown>(`/protocol/projects/${encodeURIComponent(projectId)}/chunks/search?${params.toString()}`);
+  return protocolSearchResponseSchema.parse(data);
+}
+
+export async function extractProtocolGrammar(projectId: string): Promise<ExtractionRun> {
+  const data = await request<unknown>(`/protocol/projects/${encodeURIComponent(projectId)}/extract/grammar`, {
+    method: 'POST',
+  });
+  return extractionRunSchema.parse(data);
+}
+
+export async function extractProtocolFsm(projectId: string): Promise<ExtractionRun> {
+  const data = await request<unknown>(`/protocol/projects/${encodeURIComponent(projectId)}/extract/fsm`, {
+    method: 'POST',
+  });
+  return extractionRunSchema.parse(data);
+}
+
+export async function createProtocolTaskPackage(projectId: string, instruction: string): Promise<TaskPackage> {
+  const data = await request<unknown>(`/protocol/projects/${encodeURIComponent(projectId)}/task-package`, {
+    method: 'POST',
+    body: JSON.stringify({ instruction }),
+  });
+  return taskPackageSchema.parse(data);
 }
